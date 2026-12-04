@@ -145,6 +145,8 @@ class BackupTableCoverageTest {
             "novel_disproved_page_count" to "a page count a probe disproved, derived again by one probe",
             // data-and-backup.md, Decisions: a row is a disk step on the first device's storage.
             "local_file_journal" to "an in-flight file operation on this device's storage, replayed at start here only",
+            "translation_segment" to "a cache of translated units, re-translated on demand",
+            "translation_cache_stats" to "running byte total for the translation cache",
         )
 
         /** User-set rows no backup carries yet and no doc rules out. Each is an open gap, not a decision. */

@@ -1,0 +1,66 @@
+-- A translated unit, so the reader, a download, an export, browse and details share one store and
+-- nothing needs renaming when a chapter moves. Keyed on everything that changes the answer: the
+-- engine with its model and prompt, the kernel version, both languages, and the SHA-256 of the unit
+-- as sent (glossary applied). Cleared from settings, never in a backup.
+CREATE TABLE translation_segment (
+    engine_key TEXT NOT NULL,
+    kernel_version INTEGER NOT NULL,
+    source_lang TEXT NOT NULL,
+    target_lang TEXT NOT NULL,
+    source_hash TEXT NOT NULL,
+    translation TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    last_used INTEGER NOT NULL,
+    PRIMARY KEY (engine_key, kernel_version, source_lang, target_lang, source_hash)
+);
+
+-- The stored bytes as a running total, so eviction past the cap never scans the table per insert.
+CREATE TABLE translation_cache_stats (
+    _id INTEGER NOT NULL PRIMARY KEY CHECK (_id = 1),
+    bytes INTEGER NOT NULL
+);
+
+lookUp:
+SELECT source_hash, translation
+FROM translation_segment
+WHERE engine_key = :engineKey
+AND kernel_version = :kernelVersion
+AND source_lang = :sourceLang
+AND target_lang = :targetLang
+AND source_hash IN ?;
+
+store:
+INSERT OR REPLACE INTO translation_segment(
+    engine_key, kernel_version, source_lang, target_lang, source_hash, translation, bytes, last_used
+)
+VALUES (
+    :engineKey, :kernelVersion, :sourceLang, :targetLang, :sourceHash, :translation, :bytes, :lastUsed
+);
+
+touch:
+UPDATE translation_segment
+SET last_used = :lastUsed
+WHERE engine_key = :engineKey
+AND kernel_version = :kernelVersion
+AND source_lang = :sourceLang
+AND target_lang = :targetLang
+AND source_hash IN ?;
+
+storedBytes:
+SELECT bytes FROM translation_cache_stats WHERE _id = 1;
+
+setStoredBytes:
+INSERT OR REPLACE INTO translation_cache_stats(_id, bytes) VALUES (1, :bytes);
+
+-- The `count` least recently used rows, whatever engine or language they belong to.
+evictLeastRecentlyUsed:
+DELETE FROM translation_segment
+WHERE rowid IN (
+    SELECT rowid
+    FROM translation_segment
+    ORDER BY last_used, engine_key, source_hash
+    LIMIT :count
+);
+
+clear:
+DELETE FROM translation_segment;
