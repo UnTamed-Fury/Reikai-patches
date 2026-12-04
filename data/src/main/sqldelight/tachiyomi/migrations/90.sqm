@@ -1,0 +1,19 @@
+-- A translated unit, keyed on the engine, the kernel version, both languages and the unit's hash, so
+-- every surface shares one store. Cleared from settings, never in a backup.
+CREATE TABLE translation_segment (
+    engine_key TEXT NOT NULL,
+    kernel_version INTEGER NOT NULL,
+    source_lang TEXT NOT NULL,
+    target_lang TEXT NOT NULL,
+    source_hash TEXT NOT NULL,
+    translation TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    last_used INTEGER NOT NULL,
+    PRIMARY KEY (engine_key, kernel_version, source_lang, target_lang, source_hash)
+);
+
+-- The stored bytes as a running total, so eviction past the cap never scans the table per insert.
+CREATE TABLE translation_cache_stats (
+    _id INTEGER NOT NULL PRIMARY KEY CHECK (_id = 1),
+    bytes INTEGER NOT NULL
+);
